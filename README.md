@@ -4,7 +4,7 @@
 
 Fetches the all-time download count of an npm package, with a breakdown for each year
 
-[![ci](https://github.com/jamieweavis/total-package-downloads/actions/workflows/ci.yml/badge.svg)](https://github.com/jamieweavis/total-package-downloads/actions)
+[![build](https://github.com/jamieweavis/total-package-downloads/actions/workflows/build.yml/badge.svg)](https://github.com/jamieweavis/total-package-downloads/actions)
 [![dependencies](https://img.shields.io/badge/dependencies-0-green)](https://npmjs.com/package/total-package-downloads)
 [![coverage](https://img.shields.io/badge/coverage-100%25-green)](https://npmjs.com/package/total-package-downloads)
 [![downloads](https://img.shields.io/npm/dt/total-package-downloads.svg)](https://npmjs.com/package/total-package-downloads)
