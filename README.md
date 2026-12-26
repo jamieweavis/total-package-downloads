@@ -2,7 +2,7 @@
 
 Fetch npm package download statistics including total/all time downloads
 
-[![ci](https://github.com/jamieweavis/total-package-downloads/actions/workflows/ci.yml/badge.svg)](https://github.com/jamieweavis/daydream/actions/workflows/ci.yml)
+[![ci](https://github.com/jamieweavis/total-package-downloads/actions/workflows/ci.yml/badge.svg)](https://github.com/jamieweavis/total-package-downloads/actions/workflows/ci.yml)
 [![dependencies](https://img.shields.io/badge/dependencies-0-green)](https://npmjs.com/package/total-package-downloads)
 [![code coverage](https://img.shields.io/badge/coverage-100%25-green)](https://npmjs.com/package/total-package-downloads)
 [![downloads](https://img.shields.io/npm/dt/total-package-downloads.svg)](https://npmjs.com/package/total-package-downloads)
@@ -18,8 +18,20 @@ The official npm API does not provide a way to fetch total/all time download cou
 
 ## Install
 
+Install from npm with your favourite package manager:
+
 ```sh
+# npm
 npm install total-package-downloads
+
+# yarn
+yarn add total-package-downloads
+
+# pnpm
+pnpm add total-package-downloads
+
+# bun
+bun add total-package-downloads
 ```
 
 ## Usage
@@ -31,10 +43,9 @@ import { fetchPackageDownloads } from 'total-package-downloads';
 
 const packageDownloads = await fetchPackageDownloads('lodash');
 
-console.info(`Total downloads: ${packageDownloads.total}`);
-console.info(`First year downloads: ${packageDownloads.years[packageDownloads.startYear].downloads}`);
-console.info(`2020 downloads: ${packageDownloads.years[2020]?.downloads}`);
-console.info(`Current year downloads: ${packageDownloads.years[new Date().getFullYear()]?.downloads}`);
+console.info('Total downloads:', packageDownloads.total);
+console.info('First year downloads:', packageDownloads.years[packageDownloads.fromYear].downloads);
+console.info('Current year downloads:', packageDownloads.years[new Date().getFullYear()]?.downloads);
 ```
 
 ### Types
@@ -43,8 +54,8 @@ console.info(`Current year downloads: ${packageDownloads.years[new Date().getFul
 interface PackageDownloads {
   total: number;        // Sum of all downloads across all years
   years: Years;         // Object map of years to yearly downloads
-  startYear: number;    // First year of available data (package publish year)
-  endYear: number;      // Last year of data (current year)
+  fromYear: number;     // First year of available data (package publish year)
+  toYear: number;       // Last year of data (current year)
 }
 
 interface Years {

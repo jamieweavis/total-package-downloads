@@ -1,6 +1,6 @@
 export interface PackageDownloads {
-  startYear: number;
-  endYear: number;
+  fromYear: number;
+  toYear: number;
   years: Years;
   downloads: number;
 }
@@ -16,8 +16,8 @@ export interface Year {
 }
 
 interface YearRange {
-  startYear: number;
-  endYear: number;
+  fromYear: number;
+  toYear: number;
 }
 
 export interface DownloadDay {
@@ -33,18 +33,18 @@ interface DownloadResponse {
 }
 
 export function calculateYearRange(publishDate: Date): YearRange {
-  const endYear = new Date().getFullYear();
-  const startYear = Math.max(2010, publishDate.getFullYear());
+  const fromYear = Math.max(2010, publishDate.getFullYear()); // NPM registry started in 2010
+  const toYear = new Date().getFullYear();
 
-  return { startYear, endYear };
+  return { fromYear, toYear };
 }
 
 export function generateYearsToFetch(
-  startYear: number,
-  endYear: number,
+  fromYear: number,
+  toYear: number,
 ): number[] {
-  const yearCount = endYear - startYear + 1;
-  return Array.from({ length: yearCount }, (_, index) => startYear + index);
+  const yearCount = toYear - fromYear + 1;
+  return Array.from({ length: yearCount }, (_, index) => fromYear + index);
 }
 
 export function processDownloadData(downloads: DownloadDay[]): {
@@ -64,8 +64,8 @@ export function processDownloadData(downloads: DownloadDay[]): {
 
 export function calculateTotalDownloads(
   yearsArr: Year[],
-  startYear: number,
-  endYear: number,
+  fromYear: number,
+  toYear: number,
 ): PackageDownloads {
   const years: Years = {};
   yearsArr.forEach(({ year, downloads, daysWithData }) => {
@@ -78,8 +78,8 @@ export function calculateTotalDownloads(
   );
 
   return {
-    startYear,
-    endYear,
+    fromYear,
+    toYear,
     years,
     downloads,
   };
@@ -107,11 +107,11 @@ export async function fetchYearlyPackageDownloads(
   year: number,
   packageName: string,
 ): Promise<Year> {
-  const startDate = `${year}-01-01`;
-  const endDate = `${year}-12-31`;
+  const fromDate = `${year}-01-01`;
+  const toDate = `${year}-12-31`;
 
   const response = await fetch(
-    `https://api.npmjs.org/downloads/range/${startDate}:${endDate}/${packageName}`,
+    `https://api.npmjs.org/downloads/range/${fromDate}:${toDate}/${packageName}`,
   );
   if (!response.ok) {
     throw new Error(

@@ -1,19 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-describe('fetchPackagePublishDate', () => {
-  it('should throw error for non-404 fetch failure', async () => {
-    (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
-      ok: false,
-      status: 500,
-      statusText: 'Internal Server Error',
-    } as Response);
-
-    await expect(fetchPackagePublishDate('some-package')).rejects.toThrow(
-      'Failed to fetch package "some-package": 500 Internal Server Error',
-    );
-  });
-});
-
 import type { DownloadDay } from '../src/utils';
 import {
   calculateTotalDownloads,
@@ -40,14 +26,14 @@ describe('npm-download-stats utils', () => {
     (global.fetch as ReturnType<typeof vi.fn>).mockReset();
   });
 
-  describe('calculateYearRange', () => {
+  describe(calculateYearRange.name, () => {
     it('should calculate correct year range for recent package', () => {
       const publishDate = new Date('2023-06-15');
       const currentYear = new Date().getFullYear();
       const result = calculateYearRange(publishDate);
 
-      expect(result.startYear).toBe(2023);
-      expect(result.endYear).toBe(currentYear);
+      expect(result.fromYear).toBe(2023);
+      expect(result.toYear).toBe(currentYear);
     });
 
     it('should use minimum year for old packages', () => {
@@ -55,8 +41,8 @@ describe('npm-download-stats utils', () => {
       const currentYear = new Date().getFullYear();
       const result = calculateYearRange(publishDate);
 
-      expect(result.startYear).toBe(2010);
-      expect(result.endYear).toBe(currentYear);
+      expect(result.fromYear).toBe(2010);
+      expect(result.toYear).toBe(currentYear);
     });
 
     it('should handle edge case of exactly 2010', () => {
@@ -64,12 +50,12 @@ describe('npm-download-stats utils', () => {
       const currentYear = new Date().getFullYear();
       const result = calculateYearRange(publishDate);
 
-      expect(result.startYear).toBe(2010);
-      expect(result.endYear).toBe(currentYear);
+      expect(result.fromYear).toBe(2010);
+      expect(result.toYear).toBe(currentYear);
     });
   });
 
-  describe('generateYearsToFetch', () => {
+  describe(generateYearsToFetch.name, () => {
     it('should generate correct year array', () => {
       expect(generateYearsToFetch(2020, 2023)).toEqual([
         2020, 2021, 2022, 2023,
@@ -82,7 +68,7 @@ describe('npm-download-stats utils', () => {
     });
   });
 
-  describe('processDownloadData', () => {
+  describe(processDownloadData.name, () => {
     it('should process download data correctly', () => {
       const downloads = [
         { downloads: 100, day: '2023-01-01' },
@@ -111,7 +97,7 @@ describe('npm-download-stats utils', () => {
     });
   });
 
-  describe('aggregateYearlyData', () => {
+  describe(calculateTotalDownloads.name, () => {
     it('should aggregate yearly data correctly', () => {
       const yearlyResults = [
         { year: 2023, downloads: 1000, daysWithData: 365 },
@@ -147,7 +133,7 @@ describe('npm-download-stats utils', () => {
     });
   });
 
-  describe('getPackagePublishDate', () => {
+  describe(fetchPackagePublishDate.name, () => {
     it('should return package publish date', async () => {
       const mockData = {
         name: 'lodash',
@@ -162,9 +148,21 @@ describe('npm-download-stats utils', () => {
 
       expect(result).toEqual(new Date('2023-06-15T10:30:00.000Z'));
     });
+
+    it('should throw error for non-404 fetch failure', async () => {
+      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
+        ok: false,
+        status: 500,
+        statusText: 'Internal Server Error',
+      } as Response);
+
+      await expect(fetchPackagePublishDate('some-package')).rejects.toThrow(
+        'Failed to fetch package "some-package": 500 Internal Server Error',
+      );
+    });
   });
 
-  describe('fetchYearlyDownloads', () => {
+  describe(fetchYearlyPackageDownloads.name, () => {
     it('should fetch yearly downloads successfully', async () => {
       const mockData = {
         downloads: [

@@ -2,8 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fetchPackageDownloads } from '../src/main';
 
-// Removed custom errors, using generic Error now
-
 global.fetch = vi.fn();
 
 const createMockResponse = (data: unknown, ok = true): Response =>
@@ -14,7 +12,7 @@ const createMockResponse = (data: unknown, ok = true): Response =>
     json: async () => data,
   }) as Response;
 
-describe('fetchPackageDownloads', () => {
+describe(fetchPackageDownloads.name, () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (global.fetch as ReturnType<typeof vi.fn>).mockReset();
@@ -46,8 +44,8 @@ describe('fetchPackageDownloads', () => {
 
     const result = await fetchPackageDownloads('test-package');
 
-    expect(result.startYear).toBe(2023);
-    expect(result.endYear).toBe(currentYear);
+    expect(result.fromYear).toBe(2023);
+    expect(result.toYear).toBe(currentYear);
     // Check years object
     expect(Object.keys(result.years)).toHaveLength(currentYear - 2023 + 1);
     expect(result.years[2023]).toEqual({
@@ -59,17 +57,12 @@ describe('fetchPackageDownloads', () => {
   });
 
   it('should handle package name validation errors', async () => {
-    await expect(fetchPackageDownloads(' ')).rejects.toThrow(
-      'Please provide a valid package name.',
-    );
+    const errorMsg = 'Invalid package name.';
+    await expect(fetchPackageDownloads(' ')).rejects.toThrow(errorMsg);
     // @ts-expect-error: Testing invalid input
-    await expect(fetchPackageDownloads()).rejects.toThrow(
-      'Please provide a valid package name.',
-    );
+    await expect(fetchPackageDownloads()).rejects.toThrow(errorMsg);
     // @ts-expect-error: Testing invalid input
-    await expect(fetchPackageDownloads({})).rejects.toThrow(
-      'Please provide a valid package name.',
-    );
+    await expect(fetchPackageDownloads({})).rejects.toThrow(errorMsg);
   });
 
   it('should handle package not found errors', async () => {
