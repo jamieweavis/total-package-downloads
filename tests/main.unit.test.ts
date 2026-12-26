@@ -30,17 +30,16 @@ describe(fetchPackageDownloads.name, () => {
       }),
     );
 
-    // Mock download responses for each year
-    for (let year = 2023; year <= currentYear; year++) {
-      mockFetch.mockResolvedValueOnce(
-        createMockResponse({
-          downloads: [
-            { downloads: 100, day: `${year}-01-01` },
-            { downloads: 200, day: `${year}-01-02` },
-          ],
-        }),
-      );
-    }
+    // Mock every range with two days of downloads from its first year
+    mockFetch.mockImplementation(async (url: string) => {
+      const year = url.match(/range\/(\d{4})/)?.[1];
+      return createMockResponse({
+        downloads: [
+          { downloads: 100, day: `${year}-08-01` },
+          { downloads: 200, day: `${year}-08-02` },
+        ],
+      });
+    });
 
     const result = await fetchPackageDownloads('test-package');
 
@@ -53,7 +52,9 @@ describe(fetchPackageDownloads.name, () => {
       downloads: 300,
       daysWithData: 2,
     });
-    expect(result.downloads).toBe(300 * (currentYear - 2023 + 1));
+    const rangeCount = mockFetch.mock.calls.length - 1;
+    expect(rangeCount).toBeGreaterThan(0);
+    expect(result.downloads).toBe(300 * rangeCount);
   });
 
   it('should handle package name validation errors', async () => {
@@ -94,7 +95,7 @@ describe(fetchPackageDownloads.name, () => {
     } as Response);
 
     await expect(fetchPackageDownloads('test-package')).rejects.toThrow(
-      'Failed to fetch download stats for year 2023: 500 Internal Server Error',
+      'Failed to fetch download stats from 2023-01-01 to 2024-06-30: 500 Internal Server Error',
     );
   });
 });

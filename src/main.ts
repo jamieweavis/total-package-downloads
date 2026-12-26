@@ -1,9 +1,12 @@
 import {
   calculateTotalDownloads,
   calculateYearRange,
+  type DownloadDay,
+  fetchDownloadRange,
   fetchPackagePublishDate,
-  fetchYearlyPackageDownloads,
+  generateDateRanges,
   generateYearsToFetch,
+  groupDownloadsByYear,
   type PackageDownloads,
   type Years,
 } from './utils';
@@ -18,10 +21,16 @@ export async function fetchPackageDownloads(
   const packagePublishDate = await fetchPackagePublishDate(packageName);
 
   const { fromYear, toYear } = calculateYearRange(packagePublishDate);
-  const yearsToFetch = generateYearsToFetch(fromYear, toYear);
 
-  const years = await Promise.all(
-    yearsToFetch.map((year) => fetchYearlyPackageDownloads(year, packageName)),
+  // One at a time, because npm limits how many requests can be made at once
+  const downloads: DownloadDay[] = [];
+  for (const dateRange of generateDateRanges(fromYear, toYear)) {
+    downloads.push(...(await fetchDownloadRange(dateRange, packageName)));
+  }
+
+  const years = groupDownloadsByYear(
+    downloads,
+    generateYearsToFetch(fromYear, toYear),
   );
 
   return calculateTotalDownloads(years, fromYear, toYear);

@@ -1,12 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DownloadDay } from '../src/utils';
 import {
   calculateTotalDownloads,
   calculateYearRange,
+  fetchDownloadRange,
   fetchPackagePublishDate,
-  fetchYearlyPackageDownloads,
+  fetchWithRetry,
+  generateDateRanges,
   generateYearsToFetch,
+  groupDownloadsByYear,
   processDownloadData,
 } from '../src/utils';
 
@@ -41,16 +44,16 @@ describe('npm-download-stats utils', () => {
       const currentYear = new Date().getFullYear();
       const result = calculateYearRange(publishDate);
 
-      expect(result.fromYear).toBe(2010);
+      expect(result.fromYear).toBe(2015);
       expect(result.toYear).toBe(currentYear);
     });
 
-    it('should handle edge case of exactly 2010', () => {
-      const publishDate = new Date('2010-01-01');
+    it('should handle edge case of exactly 2015', () => {
+      const publishDate = new Date('2015-01-01');
       const currentYear = new Date().getFullYear();
       const result = calculateYearRange(publishDate);
 
-      expect(result.fromYear).toBe(2010);
+      expect(result.fromYear).toBe(2015);
       expect(result.toYear).toBe(currentYear);
     });
   });
@@ -162,40 +165,112 @@ describe('npm-download-stats utils', () => {
     });
   });
 
-  describe(fetchYearlyPackageDownloads.name, () => {
-    it('should fetch yearly downloads successfully', async () => {
-      const mockData = {
-        downloads: [
-          { downloads: 100, day: '2023-01-01' },
-          { downloads: 200, day: '2023-01-02' },
-        ],
-      };
+  describe(generateDateRanges.name, () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-26T12:00:00Z'));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
+    it('should cover every day in ranges of 18 months or less', () => {
+      expect(generateDateRanges(2023, 2026)).toEqual([
+        { from: '2023-01-01', to: '2024-06-30' },
+        { from: '2024-07-01', to: '2025-12-31' },
+        { from: '2026-01-01', to: '2026-12-26' },
+      ]);
+    });
+
+    it('should not request ranges that start in the future', () => {
+      vi.setSystemTime(new Date('2026-03-01T12:00:00Z'));
+
+      expect(generateDateRanges(2025, 2026)).toEqual([
+        { from: '2025-01-01', to: '2026-03-01' },
+      ]);
+    });
+  });
+
+  describe(groupDownloadsByYear.name, () => {
+    it('should split days that span two years', () => {
+      const downloads = [
+        { downloads: 100, day: '2023-12-31' },
+        { downloads: 200, day: '2024-01-01' },
+        { downloads: 300, day: '2024-01-02' },
+      ];
+
+      expect(groupDownloadsByYear(downloads, [2023, 2024, 2025])).toEqual([
+        { year: 2023, downloads: 100, daysWithData: 1 },
+        { year: 2024, downloads: 500, daysWithData: 2 },
+        { year: 2025, downloads: 0, daysWithData: 0 },
+      ]);
+    });
+  });
+
+  describe(fetchWithRetry.name, () => {
+    const tooManyRequests = { ok: false, status: 429 } as Response;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('should wait and retry when npm is rate limiting', async () => {
+      const mockFetch = global.fetch as ReturnType<typeof vi.fn>;
+      mockFetch
+        .mockResolvedValueOnce(tooManyRequests)
+        .mockResolvedValueOnce(tooManyRequests)
+        .mockResolvedValueOnce(createMockResponse({}));
+
+      const promise = fetchWithRetry('https://example.com');
+      await vi.runAllTimersAsync();
+
+      expect((await promise).status).toBe(200);
+      expect(fetch).toHaveBeenCalledTimes(3);
+    });
+
+    it('should give up after the last retry', async () => {
       (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
-        createMockResponse(mockData),
+        tooManyRequests,
       );
 
-      const result = await fetchYearlyPackageDownloads(2023, 'lodash');
+      const promise = fetchWithRetry('https://example.com');
+      await vi.runAllTimersAsync();
 
-      expect(result).toEqual({
-        year: 2023,
-        downloads: 300,
-        daysWithData: 2,
-      });
+      expect((await promise).status).toBe(429);
+      expect(fetch).toHaveBeenCalledTimes(6);
+    });
+  });
+
+  describe(fetchDownloadRange.name, () => {
+    const dateRange = { from: '2023-01-01', to: '2024-06-30' };
+
+    it('should fetch daily downloads successfully', async () => {
+      const downloads = [
+        { downloads: 100, day: '2023-01-01' },
+        { downloads: 200, day: '2023-01-02' },
+      ];
+      (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue(
+        createMockResponse({ downloads }),
+      );
+
+      expect(await fetchDownloadRange(dateRange, 'lodash')).toEqual(downloads);
       expect(fetch).toHaveBeenCalledWith(
-        'https://api.npmjs.org/downloads/range/2023-01-01:2023-12-31/lodash',
+        'https://api.npmjs.org/downloads/range/2023-01-01:2024-06-30/lodash',
       );
     });
 
-    it('should throw DownloadFetchError for failed requests', async () => {
+    it('should throw an error for failed requests', async () => {
       (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
         ok: false,
         status: 500,
         statusText: 'Internal Server Error',
       } as Response);
 
-      await expect(fetchYearlyPackageDownloads(2023, 'lodash')).rejects.toThrow(
-        'Failed to fetch download stats for year 2023: 500 Internal Server Error',
+      await expect(fetchDownloadRange(dateRange, 'lodash')).rejects.toThrow(
+        'Failed to fetch download stats from 2023-01-01 to 2024-06-30: 500 Internal Server Error',
       );
     });
   });
